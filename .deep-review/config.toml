@@ -1,0 +1,4 @@
+# The review policy of this copy of linkding: it reviews in Korean.
+schema = 1
+
+review.language = "ko"
