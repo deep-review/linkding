@@ -201,16 +201,6 @@ def _filter_bundle(query_set: QuerySet, bundle: BookmarkBundle) -> QuerySet:
     for tag in all_tags:
         query_set = query_set.filter(tags__name__iexact=tag)
 
-    # Excluded tags - no tags must match
-    exclude_tags = parse_tag_string(bundle.excluded_tags, " ")
-    if len(exclude_tags) > 0:
-        tag_conditions = Q()
-        for tag in exclude_tags:
-            tag_conditions |= Q(tags__name__iexact=tag)
-        query_set = query_set.exclude(
-            Exists(Bookmark.objects.filter(tag_conditions, id=OuterRef("id")))
-        )
-
     if bundle.filter_unread == BookmarkBundle.FILTER_STATE_YES:
         query_set = query_set.filter(unread=True)
     elif bundle.filter_unread == BookmarkBundle.FILTER_STATE_NO:

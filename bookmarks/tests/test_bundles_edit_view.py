@@ -18,7 +18,6 @@ class BundleEditViewTestCase(TestCase, BookmarkFactoryMixin):
             "search": "test search",
             "any_tags": "tag1 tag2",
             "all_tags": "required-tag",
-            "excluded_tags": "excluded-tag",
             "filter_unread": BookmarkBundle.FILTER_STATE_YES,
             "filter_shared": BookmarkBundle.FILTER_STATE_NO,
         }
@@ -40,7 +39,6 @@ class BundleEditViewTestCase(TestCase, BookmarkFactoryMixin):
         self.assertEqual(bundle.search, updated_data["search"])
         self.assertEqual(bundle.any_tags, updated_data["any_tags"])
         self.assertEqual(bundle.all_tags, updated_data["all_tags"])
-        self.assertEqual(bundle.excluded_tags, updated_data["excluded_tags"])
         self.assertEqual(bundle.filter_unread, updated_data["filter_unread"])
         self.assertEqual(bundle.filter_shared, updated_data["filter_shared"])
 
@@ -50,7 +48,6 @@ class BundleEditViewTestCase(TestCase, BookmarkFactoryMixin):
             search="test search terms",
             any_tags="tag1 tag2 tag3",
             all_tags="required-tag all-tag",
-            excluded_tags="excluded-tag banned-tag",
             filter_unread=BookmarkBundle.FILTER_STATE_YES,
             filter_shared=BookmarkBundle.FILTER_STATE_NO,
         )
@@ -95,14 +92,6 @@ class BundleEditViewTestCase(TestCase, BookmarkFactoryMixin):
         )
 
         self.assertInHTML(
-            f"""
-                <ld-tag-autocomplete input-name="excluded_tags" input-value="{bundle.excluded_tags}"
-                input-aria-describedby="id_excluded_tags_help" input-id="id_excluded_tags">
-            """,
-            html,
-        )
-
-        self.assertInHTML(
             """
                 <select name="filter_unread" class="form-select"
                 aria-describedby="id_filter_unread_help" id="id_filter_unread">
@@ -132,7 +121,6 @@ class BundleEditViewTestCase(TestCase, BookmarkFactoryMixin):
             search="test search",
             any_tags="tag1 tag2",
             all_tags="required-tag",
-            excluded_tags="excluded-tag",
         )
 
         invalid_data = self.create_form_data({"name": ""})
@@ -184,7 +172,6 @@ class BundleEditViewTestCase(TestCase, BookmarkFactoryMixin):
             "search": "",
             "any_tags": "",
             "all_tags": updated_tag.name,
-            "excluded_tags": "",
         }
         response = self.client.post(
             reverse("linkding:bundles.edit", args=[bundle.id]), form_data

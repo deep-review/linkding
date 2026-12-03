@@ -217,7 +217,6 @@ class BookmarkBundleForm(forms.ModelForm):
     search = forms.CharField(max_length=256, required=False, widget=FormInput)
     any_tags = forms.CharField(required=False, widget=TagAutocomplete)
     all_tags = forms.CharField(required=False, widget=TagAutocomplete)
-    excluded_tags = forms.CharField(required=False, widget=TagAutocomplete)
     filter_unread = forms.ChoiceField(
         choices=BookmarkBundle.FILTER_UNREAD_CHOICES,
         required=False,
@@ -236,7 +235,6 @@ class BookmarkBundleForm(forms.ModelForm):
             "search",
             "any_tags",
             "all_tags",
-            "excluded_tags",
             "filter_unread",
             "filter_shared",
         ]

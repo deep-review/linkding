@@ -1495,39 +1495,10 @@ class QueriesBasicTestCase(TestCase, BookmarkFactoryMixin):
         query = queries.query_bookmarks(self.user, self.profile, search)
         self.assertQueryResult(query, [matching_bookmarks])
 
-    def test_query_bookmarks_with_bundle_excluded_tags(self):
-        bundle = self.setup_bundle(excluded_tags="excludeTag1 excludeTag2")
-
-        exclude_tag1 = self.setup_tag(name="excludeTag1")
-        exclude_tag2 = self.setup_tag(name="excludeTag2")
-        keep_tag = self.setup_tag(name="keepTag")
-        keep_other_tag = self.setup_tag(name="keepOtherTag")
-
-        matching_bookmarks = [
-            self.setup_bookmark(tags=[keep_tag]),
-            self.setup_bookmark(tags=[keep_other_tag]),
-            self.setup_bookmark(tags=[keep_tag, keep_other_tag]),
-            self.setup_bookmark(),
-        ]
-
-        # Bookmarks that should not be returned
-        self.setup_bookmark(tags=[exclude_tag1])
-        self.setup_bookmark(tags=[exclude_tag2])
-        self.setup_bookmark(tags=[exclude_tag1, keep_tag])
-        self.setup_bookmark(tags=[exclude_tag2, keep_tag])
-        self.setup_bookmark(tags=[exclude_tag1, exclude_tag2])
-        self.setup_bookmark(tags=[exclude_tag1, exclude_tag2, keep_tag])
-
-        query = queries.query_bookmarks(
-            self.user, self.profile, BookmarkSearch(q="", bundle=bundle)
-        )
-        self.assertQueryResult(query, [matching_bookmarks])
-
     def test_query_bookmarks_with_bundle_combined_tags(self):
         bundle = self.setup_bundle(
             any_tags="anyTagA anyTagB",
             all_tags="allTag1 allTag2",
-            excluded_tags="excludedTag",
         )
 
         any_tag_a = self.setup_tag(name="anyTagA")
@@ -1535,7 +1506,6 @@ class QueriesBasicTestCase(TestCase, BookmarkFactoryMixin):
         all_tag_1 = self.setup_tag(name="allTag1")
         all_tag_2 = self.setup_tag(name="allTag2")
         other_tag = self.setup_tag(name="otherTag")
-        excluded_tag = self.setup_tag(name="excludedTag")
 
         matching_bookmarks = [
             self.setup_bookmark(tags=[any_tag_a, all_tag_1, all_tag_2]),
@@ -1555,8 +1525,6 @@ class QueriesBasicTestCase(TestCase, BookmarkFactoryMixin):
         self.setup_bookmark(tags=[any_tag_b])
         self.setup_bookmark(tags=[all_tag_1])
         self.setup_bookmark(tags=[all_tag_2])
-        self.setup_bookmark(tags=[any_tag_a, all_tag_1, all_tag_2, excluded_tag])
-        self.setup_bookmark(tags=[any_tag_b, all_tag_1, all_tag_2, excluded_tag])
         self.setup_bookmark(tags=[other_tag])
         self.setup_bookmark()
 

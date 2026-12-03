@@ -199,7 +199,6 @@ class BookmarkBundle(models.Model):
     search = models.CharField(max_length=256, blank=True)
     any_tags = models.CharField(max_length=1024, blank=True)
     all_tags = models.CharField(max_length=1024, blank=True)
-    excluded_tags = models.CharField(max_length=1024, blank=True)
     filter_unread = models.CharField(
         max_length=3,
         choices=FILTER_UNREAD_CHOICES,

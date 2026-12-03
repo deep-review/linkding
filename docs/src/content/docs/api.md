@@ -396,7 +396,6 @@ Example response:
       "search": "productivity tools",
       "any_tags": "work productivity",
       "all_tags": "",
-      "excluded_tags": "personal",
       "order": 0,
       "date_created": "2020-09-26T09:46:23.006313Z",
       "date_modified": "2020-09-26T16:01:14.275335Z"
@@ -407,7 +406,6 @@ Example response:
       "search": "",
       "any_tags": "programming development",
       "all_tags": "",
-      "excluded_tags": "outdated",
       "order": 1,
       "date_created": "2020-09-27T10:15:30.123456Z",
       "date_modified": "2020-09-27T10:15:30.123456Z"
@@ -441,7 +439,6 @@ Example payload:
   "search": "search terms",
   "any_tags": "tag1 tag2",
   "all_tags": "required-tag",
-  "excluded_tags": "excluded-tag",
   "order": 5
 }
 ```
