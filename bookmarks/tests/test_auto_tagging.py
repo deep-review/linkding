@@ -145,6 +145,16 @@ class AutoTaggingTestCase(TestCase):
 
         self.assertEqual(tags, set([]))
 
+    def test_auto_tag_by_domain_ignores_domains_with_same_ending(self):
+        script = """
+            example.com example
+        """
+        url = "https://another-example.com/"
+
+        tags = auto_tagging.get_tags(script, url)
+
+        self.assertEqual(tags, set([]))
+
     def test_auto_tag_by_domain_ignores_schema(self):
         script = """
             https://example.com/ https
