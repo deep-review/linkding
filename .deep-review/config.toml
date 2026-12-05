@@ -2,3 +2,4 @@
 schema = 1
 
 review.language = "ko"
+review.approval = "clean"
