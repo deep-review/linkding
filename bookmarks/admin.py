@@ -281,12 +281,11 @@ class AdminBookmarkBundle(admin.ModelAdmin):
         "search",
         "any_tags",
         "all_tags",
-        "excluded_tags",
         "filter_shared",
         "filter_unread",
         "date_created",
     )
-    search_fields = ["name", "search", "any_tags", "all_tags", "excluded_tags"]
+    search_fields = ["name", "search", "any_tags", "all_tags"]
     list_filter = ("owner__username",)
 
 

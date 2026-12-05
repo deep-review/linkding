@@ -43,7 +43,6 @@ class BookmarkBundleSerializer(serializers.ModelSerializer):
             "search",
             "any_tags",
             "all_tags",
-            "excluded_tags",
             "filter_unread",
             "filter_shared",
             "order",
