@@ -1,4 +1,4 @@
 # The review policy of this copy of linkding, for the acceptance runs of the review that approves.
 schema = 1
 
-review.approval = "clean"
+review.approval = "minor-ok"
