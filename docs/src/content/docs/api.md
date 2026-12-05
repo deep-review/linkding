@@ -56,6 +56,7 @@ Example response:
       "web_archive_snapshot_url": "https://web.archive.org/web/20200926094623/https://example.com",
       "favicon_url": "http://127.0.0.1:8000/static/https_example_com.png",
       "preview_image_url": "http://127.0.0.1:8000/static/0ac5c53db923727765216a3a58e70522.jpg",
+      "latest_snapshot": 1,
       "is_archived": false,
       "unread": false,
       "shared": false,
@@ -70,6 +71,9 @@ Example response:
   ]
 }
 ```
+
+The `latest_snapshot` property holds the ID of the bookmark asset with the latest snapshot, or `null` if the bookmark
+has no snapshot. It is read-only.
 
 **List Archived**
 

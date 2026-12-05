@@ -61,6 +61,7 @@ class BookmarksApiTestCase(LinkdingApiTestCase, BookmarkFactoryMixin):
                 if bookmark.preview_image_file
                 else None
             )
+            expectation["latest_snapshot"] = bookmark.latest_snapshot_id
             expectation["is_archived"] = bookmark.is_archived
             expectation["unread"] = bookmark.unread
             expectation["shared"] = bookmark.shared
@@ -103,6 +104,18 @@ class BookmarksApiTestCase(LinkdingApiTestCase, BookmarkFactoryMixin):
             reverse("linkding:bookmark-list"), expected_status_code=status.HTTP_200_OK
         )
         self.assertBookmarkListEqual(response.data["results"], bookmarks)
+
+    def test_list_bookmarks_returns_latest_snapshot(self):
+        self.authenticate()
+        bookmark = self.setup_bookmark()
+        asset = self.setup_asset(bookmark)
+        bookmark.latest_snapshot = asset
+        bookmark.save()
+
+        response = self.get(
+            reverse("linkding:bookmark-list"), expected_status_code=status.HTTP_200_OK
+        )
+        self.assertEqual(response.data["results"][0]["latest_snapshot"], asset.id)
 
     def test_list_bookmarks_returns_none_for_website_title_and_description(self):
         self.authenticate()
