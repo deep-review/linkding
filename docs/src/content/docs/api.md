@@ -7,8 +7,8 @@ The application provides a REST API that can be used by 3rd party applications t
 
 ## Authentication
 
-All requests against the API must be authorized using an authorization token. The application automatically generates an
-API token for each user, which can be accessed through the *Settings* page.
+All requests against the API must be authorized using an authorization token. API tokens can be created on the
+*Integrations* page of the settings. A token is only shown once, right after creating it.
 
 The token needs to be passed as `Authorization` header in the HTTP request:
 
