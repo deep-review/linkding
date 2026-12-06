@@ -41,16 +41,23 @@ def get_tagged_bookmarks(tag_name: str):
     return Bookmark.objects.filter(tags__name__iexact=tag_name)
 
 
-def rename_tag(tag: Tag, new_name: str) -> Tag:
-    tag.name = new_name
-    tag.save()
-    return tag
+def rename_tag(tag: Tag, new_name: str) -> int:
+    """
+    Renames the tag and marks the bookmarks that have it as modified.
+    Returns the number of bookmarks that have the tag.
+    """
+    with transaction.atomic():
+        tag.name = new_name
+        tag.save()
+        # The bookmarks now show the new tag name
+        return get_tagged_bookmarks(tag.name).update(date_modified=timezone.now())
 
 
 def merge_tags(target_tag: Tag, tag_ids: list[int]) -> int:
     """
     Moves the bookmarks of the given tags to the target tag, then deletes the
-    given tags. Returns the number of bookmarks that received the target tag.
+    given tags. Marks the bookmarks whose tags changed as modified, and returns
+    their number.
     """
     source_tags = list(Tag.objects.filter(id__in=tag_ids).exclude(id=target_tag.id))
     if not source_tags:
@@ -59,11 +66,11 @@ def merge_tags(target_tag: Tag, tag_ids: list[int]) -> int:
     BookmarkTag = Bookmark.tags.through
 
     with transaction.atomic():
-        # Get all bookmarks that have any of the source tags, but do not
-        # already have the target tag
+        # Get all bookmarks that have any of the source tags. Their tags
+        # change also when they already have the target tag, as they lose
+        # the source tags.
         bookmark_ids = list(
             Bookmark.objects.filter(tags__in=source_tags)
-            .exclude(tags=target_tag)
             .values_list("id", flat=True)
             .distinct()
         )
@@ -80,6 +87,8 @@ def merge_tags(target_tag: Tag, tag_ids: list[int]) -> int:
         BookmarkTag.objects.filter(tag_id__in=source_tag_ids).delete()
         Tag.objects.filter(id__in=source_tag_ids).delete()
 
+        _mark_as_modified(target_tag.owner, bookmark_ids)
+
     return len(bookmark_ids)
 
 
@@ -89,11 +98,31 @@ def delete_tags(
     """
     Deletes tags of the user. Without tag_ids, all tags of the user are
     considered. With unused_only, only tags that no bookmark uses are deleted.
+    Marks the bookmarks that had one of the deleted tags as modified.
     Returns the number of deleted tags.
     """
     tags = Tag.objects.filter(owner=user, id__in=tag_ids)
     if unused_only:
         tags = tags.filter(bookmark__isnull=True)
 
-    _, deleted_per_model = tags.delete()
+    with transaction.atomic():
+        # Collect the bookmarks before their relationships are deleted
+        bookmark_ids = list(
+            Bookmark.objects.filter(owner=user, tags__in=tags)
+            .values_list("id", flat=True)
+            .distinct()
+        )
+        _, deleted_per_model = tags.delete()
+        _mark_as_modified(user, bookmark_ids)
+
     return deleted_per_model.get("bookmarks.Tag", 0)
+
+
+def _mark_as_modified(user: User, bookmark_ids: list[int]) -> int:
+    # Tag changes do not save the bookmarks themselves, so update the
+    # modification date for clients that sync with modified_since
+    if not bookmark_ids:
+        return 0
+    return Bookmark.objects.filter(owner=user, id__in=bookmark_ids).update(
+        date_modified=timezone.now()
+    )

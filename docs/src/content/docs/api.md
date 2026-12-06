@@ -367,6 +367,8 @@ DELETE /api/tags/<id>/
 
 Deletes a tag by ID.
 
+Deleting, renaming or merging tags updates the `date_modified` of the bookmarks whose tags change, so that clients that sync with the `modified_since` filter of the bookmarks API fetch these bookmarks again.
+
 **Rename**
 
 ```
@@ -401,7 +403,7 @@ Example payload:
 }
 ```
 
-The response contains the tag with the given ID, and in `bookmarks_updated` the number of bookmarks that received it.
+The response contains the tag with the given ID, and in `bookmarks_updated` the number of bookmarks that had one of the other tags.
 
 **List unused**
 

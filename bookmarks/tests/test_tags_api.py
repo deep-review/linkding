@@ -1,4 +1,7 @@
+import datetime
+
 from django.urls import reverse
+from django.utils import timezone
 from rest_framework import status
 
 from bookmarks.models import Bookmark, Tag
@@ -28,6 +31,19 @@ class TagsApiTestCase(LinkdingApiTestCase, BookmarkFactoryMixin):
         self.assertFalse(Tag.objects.filter(id=tag.id).exists())
         self.assertTrue(Bookmark.objects.filter(id=bookmark.id).exists())
         self.assertEqual(bookmark.tags.count(), 0)
+
+    def test_delete_tag_marks_tagged_bookmarks_as_modified(self):
+        self.authenticate()
+
+        old_date = timezone.now() - datetime.timedelta(days=7)
+        tag = self.setup_tag()
+        bookmark = self.setup_bookmark(tags=[tag], modified=old_date)
+
+        url = reverse("linkding:tag-detail", kwargs={"pk": tag.id})
+        self.delete(url, expected_status_code=status.HTTP_204_NO_CONTENT)
+
+        bookmark.refresh_from_db()
+        self.assertGreater(bookmark.date_modified, old_date)
 
     def test_can_not_delete_tag_of_other_user(self):
         self.authenticate()

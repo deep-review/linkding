@@ -262,6 +262,11 @@ class TagViewSet(
     def get_serializer_context(self):
         return {"user": self.request.user}
 
+    def perform_destroy(self, instance):
+        # Delete through the service, so that the bookmarks of the tag are
+        # marked as modified
+        tags.delete_tags(self.request.user, [instance.id])
+
     @action(methods=["post"], detail=True)
     def rename(self, request: HttpRequest, pk):
         tag = self.get_object()
@@ -287,9 +292,9 @@ class TagViewSet(
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
-        tag = tags.rename_tag(tag, name)
+        bookmark_count = tags.rename_tag(tag, name)
         data = self.get_serializer(tag).data
-        data["bookmark_count"] = tags.get_tagged_bookmarks(tag.name).count()
+        data["bookmark_count"] = bookmark_count
         return Response(data, status=status.HTTP_200_OK)
 
     @action(methods=["post"], detail=True)
