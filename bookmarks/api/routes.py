@@ -320,7 +320,12 @@ class TagViewSet(
 
         limit = request.GET.get("limit")
         if limit:
-            unused_tags = unused_tags[:limit]
+            if not (limit.isascii() and limit.isdigit()):
+                return Response(
+                    {"error": "The limit must be a whole number."},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+            unused_tags = unused_tags[: int(limit)]
 
         serializer = self.get_serializer(unused_tags, many=True)
         return Response(serializer.data, status=status.HTTP_200_OK)

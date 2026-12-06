@@ -166,6 +166,24 @@ class TagsApiTestCase(LinkdingApiTestCase, BookmarkFactoryMixin):
             [tag["id"] for tag in response.data], [unused_tag_a.id, unused_tag_b.id]
         )
 
+    def test_list_unused_tags_with_limit(self):
+        self.authenticate()
+
+        unused_tag_a = self.setup_tag(name="unused-a")
+        self.setup_tag(name="unused-b")
+
+        url = reverse("linkding:tag-unused")
+        response = self.get(url + "?limit=1")
+
+        self.assertEqual([tag["id"] for tag in response.data], [unused_tag_a.id])
+
+    def test_list_unused_tags_refuses_a_limit_that_is_no_whole_number(self):
+        self.authenticate()
+
+        url = reverse("linkding:tag-unused")
+        for limit in ["abc", "-1", "1.5"]:
+            self.get(url + f"?limit={limit}", expected_status_code=400)
+
     def test_bulk_delete_tags(self):
         self.authenticate()
 
