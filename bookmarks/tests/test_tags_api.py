@@ -223,6 +223,35 @@ class TagsApiTestCase(LinkdingApiTestCase, BookmarkFactoryMixin):
 
         self.assertEqual(Tag.objects.count(), 1)
 
+    def test_bulk_delete_unused_only_without_ids(self):
+        self.authenticate()
+        used_tag = self.setup_tag()
+        unused_tag = self.setup_tag()
+        foreign_tag = self.setup_tag(user=self.setup_user())
+        old_date = timezone.now() - datetime.timedelta(days=7)
+        bookmark = self.setup_bookmark(tags=[used_tag], modified=old_date)
+
+        response = self.post(reverse("linkding:tag-bulk-delete"), {"unused_only": True})
+
+        self.assertEqual(response.data["deleted"], 1)
+        self.assertFalse(Tag.objects.filter(id=unused_tag.id).exists())
+        self.assertTrue(Tag.objects.filter(id=used_tag.id).exists())
+        self.assertTrue(Tag.objects.filter(id=foreign_tag.id).exists())
+        bookmark.refresh_from_db()
+        self.assertEqual(bookmark.date_modified, old_date)
+        self.assertEqual(list(bookmark.tags.all()), [used_tag])
+
+    def test_bulk_delete_unused_only_with_empty_ids_deletes_nothing(self):
+        self.authenticate()
+        tag = self.setup_tag()
+
+        response = self.post(
+            reverse("linkding:tag-bulk-delete"), {"tag_ids": [], "unused_only": True}
+        )
+
+        self.assertEqual(response.data["deleted"], 0)
+        self.assertTrue(Tag.objects.filter(id=tag.id).exists())
+
     def test_bulk_delete_does_not_delete_tags_of_other_user(self):
         self.authenticate()
 

@@ -137,7 +137,10 @@ def delete_tags(
 
 
 def _tags_of(user: User, tag_ids: list[int] | None) -> QuerySet[Tag]:
-    return Tag.objects.filter(owner=user, id__in=tag_ids)
+    tags = Tag.objects.filter(owner=user)
+    if tag_ids is not None:
+        tags = tags.filter(id__in=tag_ids)
+    return tags
 
 
 def _mark_as_modified(user: User, bookmark_ids: list[int]) -> int:
