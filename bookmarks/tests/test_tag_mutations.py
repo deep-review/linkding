@@ -1,10 +1,11 @@
 import datetime
+from unittest.mock import patch
 
 from django.test import TestCase
 from django.utils import timezone
 
-from bookmarks.models import User
-from bookmarks.services.tags import rename_tag
+from bookmarks.models import Bookmark, Tag, User
+from bookmarks.services.tags import merge_tags, rename_tag
 from bookmarks.tests.helpers import BookmarkFactoryMixin
 
 
@@ -36,3 +37,79 @@ class TagMutationTestCase(TestCase, BookmarkFactoryMixin):
         for other in unrelated:
             other.refresh_from_db()
             self.assertEqual(other.date_modified, self.old_date)
+
+    def create_tagged_bookmarks(self, tag, count):
+        bookmarks = Bookmark.objects.bulk_create(
+            [
+                Bookmark(
+                    owner=self.user,
+                    url=f"https://example.com/{index}",
+                    date_added=self.old_date,
+                    date_modified=self.old_date,
+                )
+                for index in range(count)
+            ]
+        )
+        Bookmark.tags.through.objects.bulk_create(
+            [
+                Bookmark.tags.through(bookmark_id=bookmark.id, tag_id=tag.id)
+                for bookmark in bookmarks
+            ]
+        )
+        return bookmarks
+
+    def test_merge_transfers_every_bookmark_across_batches(self):
+        source = self.setup_tag()
+        target = self.setup_tag()
+        self.create_tagged_bookmarks(source, 1001)
+
+        count = merge_tags(target, [source.id])
+
+        self.assertEqual(count, 1001)
+        self.assertEqual(Bookmark.objects.filter(tags=target).count(), 1001)
+        self.assertEqual(
+            Bookmark.objects.filter(date_modified__gt=self.old_date).count(), 1001
+        )
+        self.assertFalse(Tag.objects.filter(id=source.id).exists())
+
+    def test_merge_counts_distinct_bookmarks_already_having_target(self):
+        source = self.setup_tag()
+        second_source = self.setup_tag()
+        target = self.setup_tag()
+        bookmark = self.setup_bookmark(
+            tags=[source, second_source, target], modified=self.old_date
+        )
+
+        count = merge_tags(target, [source.id, second_source.id, target.id])
+
+        self.assertEqual(count, 1)
+        self.assertEqual(list(bookmark.tags.all()), [target])
+        bookmark.refresh_from_db()
+        self.assertGreater(bookmark.date_modified, self.old_date)
+
+    def test_merge_rolls_back_all_batches_on_insert_failure(self):
+        source = self.setup_tag()
+        target = self.setup_tag()
+        self.create_tagged_bookmarks(source, 501)
+        manager = Bookmark.tags.through.objects
+        bulk_create = manager.bulk_create
+        batches = []
+
+        def insert(objects, **kwargs):
+            batches.append(len(objects))
+            if len(batches) == 2:
+                raise RuntimeError("second batch failed")
+            return bulk_create(objects, **kwargs)
+
+        with (
+            patch.object(manager, "bulk_create", side_effect=insert),
+            self.assertRaisesMessage(RuntimeError, "second batch failed"),
+        ):
+            merge_tags(target, [source.id])
+
+        self.assertEqual(batches, [500, 1])
+        self.assertEqual(Bookmark.objects.filter(tags=source).count(), 501)
+        self.assertFalse(Bookmark.objects.filter(tags=target).exists())
+        self.assertFalse(
+            Bookmark.objects.filter(date_modified__gt=self.old_date).exists()
+        )

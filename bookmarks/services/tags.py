@@ -54,8 +54,8 @@ def rename_tag(tag: Tag, new_name: str) -> int:
         return Bookmark.objects.filter(tags=tag).update(date_modified=timezone.now())
 
 
-# Keeps the insert of a merge within one statement of a moderate size
-MAX_MERGED_BOOKMARKS = 500
+# Bounds each batch of relationship inserts and bookmark timestamp updates
+MERGE_BATCH_SIZE = 500
 
 
 def merge_tags(target_tag: Tag, tag_ids: list[int]) -> int:
@@ -74,27 +74,37 @@ def merge_tags(target_tag: Tag, tag_ids: list[int]) -> int:
         # Get all bookmarks that have any of the source tags. Their tags
         # change also when they already have the target tag, as they lose
         # the source tags.
-        bookmark_ids = list(
-            Bookmark.objects.filter(tags__in=source_tags)
+        affected_bookmarks = Bookmark.objects.filter(tags__in=source_tags)
+        count = 0
+        last_id = 0
+        while bookmark_ids := list(
+            affected_bookmarks.filter(id__gt=last_id)
+            .order_by("id")
             .values_list("id", flat=True)
-            .distinct()[:MAX_MERGED_BOOKMARKS]
-        )
-
-        BookmarkTag.objects.bulk_create(
-            [
-                BookmarkTag(tag_id=target_tag.id, bookmark_id=bookmark_id)
-                for bookmark_id in bookmark_ids
-            ]
-        )
+            .distinct()[:MERGE_BATCH_SIZE]
+        ):
+            missing_target_ids = (
+                Bookmark.objects.filter(id__in=bookmark_ids)
+                .exclude(tags=target_tag)
+                .values_list("id", flat=True)
+            )
+            BookmarkTag.objects.bulk_create(
+                [
+                    BookmarkTag(tag_id=target_tag.id, bookmark_id=bookmark_id)
+                    for bookmark_id in missing_target_ids
+                ],
+                batch_size=MERGE_BATCH_SIZE,
+            )
+            _mark_as_modified(target_tag.owner, bookmark_ids)
+            count += len(bookmark_ids)
+            last_id = bookmark_ids[-1]
 
         # Remove the source tags together with their relationships
         source_tag_ids = [tag.id for tag in source_tags]
         BookmarkTag.objects.filter(tag_id__in=source_tag_ids).delete()
         Tag.objects.filter(id__in=source_tag_ids).delete()
 
-        _mark_as_modified(target_tag.owner, bookmark_ids)
-
-    return len(bookmark_ids)
+    return count
 
 
 def delete_tags(
