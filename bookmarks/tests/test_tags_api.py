@@ -1,4 +1,7 @@
+import datetime
+
 from django.urls import reverse
+from django.utils import timezone
 from rest_framework import status
 
 from bookmarks.models import Bookmark, Tag
@@ -28,6 +31,19 @@ class TagsApiTestCase(LinkdingApiTestCase, BookmarkFactoryMixin):
         self.assertFalse(Tag.objects.filter(id=tag.id).exists())
         self.assertTrue(Bookmark.objects.filter(id=bookmark.id).exists())
         self.assertEqual(bookmark.tags.count(), 0)
+
+    def test_delete_tag_marks_tagged_bookmarks_as_modified(self):
+        self.authenticate()
+
+        old_date = timezone.now() - datetime.timedelta(days=7)
+        tag = self.setup_tag()
+        bookmark = self.setup_bookmark(tags=[tag], modified=old_date)
+
+        url = reverse("linkding:tag-detail", kwargs={"pk": tag.id})
+        self.delete(url, expected_status_code=status.HTTP_204_NO_CONTENT)
+
+        bookmark.refresh_from_db()
+        self.assertGreater(bookmark.date_modified, old_date)
 
     def test_can_not_delete_tag_of_other_user(self):
         self.authenticate()
@@ -206,6 +222,35 @@ class TagsApiTestCase(LinkdingApiTestCase, BookmarkFactoryMixin):
         self.post(url, {}, expected_status_code=status.HTTP_400_BAD_REQUEST)
 
         self.assertEqual(Tag.objects.count(), 1)
+
+    def test_bulk_delete_unused_only_without_ids(self):
+        self.authenticate()
+        used_tag = self.setup_tag()
+        unused_tag = self.setup_tag()
+        foreign_tag = self.setup_tag(user=self.setup_user())
+        old_date = timezone.now() - datetime.timedelta(days=7)
+        bookmark = self.setup_bookmark(tags=[used_tag], modified=old_date)
+
+        response = self.post(reverse("linkding:tag-bulk-delete"), {"unused_only": True})
+
+        self.assertEqual(response.data["deleted"], 1)
+        self.assertFalse(Tag.objects.filter(id=unused_tag.id).exists())
+        self.assertTrue(Tag.objects.filter(id=used_tag.id).exists())
+        self.assertTrue(Tag.objects.filter(id=foreign_tag.id).exists())
+        bookmark.refresh_from_db()
+        self.assertEqual(bookmark.date_modified, old_date)
+        self.assertEqual(list(bookmark.tags.all()), [used_tag])
+
+    def test_bulk_delete_unused_only_with_empty_ids_deletes_nothing(self):
+        self.authenticate()
+        tag = self.setup_tag()
+
+        response = self.post(
+            reverse("linkding:tag-bulk-delete"), {"tag_ids": [], "unused_only": True}
+        )
+
+        self.assertEqual(response.data["deleted"], 0)
+        self.assertTrue(Tag.objects.filter(id=tag.id).exists())
 
     def test_bulk_delete_does_not_delete_tags_of_other_user(self):
         self.authenticate()

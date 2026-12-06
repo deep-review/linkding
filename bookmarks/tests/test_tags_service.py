@@ -110,3 +110,42 @@ class TagServiceTestCase(TestCase, BookmarkFactoryMixin):
         self.assertEqual(deleted, 1)
         self.assertFalse(Tag.objects.filter(id=tag1.id).exists())
         self.assertTrue(Tag.objects.filter(id=tag2.id).exists())
+
+    def setup_dated_bookmarks(self, tag):
+        old_date = timezone.now() - datetime.timedelta(days=7)
+        other_tag = self.setup_tag()
+        bookmark = self.setup_bookmark(tags=[tag], modified=old_date)
+        other_bookmark = self.setup_bookmark(tags=[other_tag], modified=old_date)
+        return old_date, bookmark, other_bookmark
+
+    def assert_modified_only(self, affected, unaffected, old_date):
+        affected.refresh_from_db()
+        unaffected.refresh_from_db()
+        self.assertGreater(affected.date_modified, old_date)
+        self.assertEqual(unaffected.date_modified, old_date)
+
+    def test_rename_tag_should_mark_bookmarks_as_modified(self):
+        tag = self.setup_tag(name="book")
+        old_date, bookmark, other_bookmark = self.setup_dated_bookmarks(tag)
+
+        count = rename_tag(tag, "books")
+
+        self.assertEqual(count, 1)
+        self.assert_modified_only(bookmark, other_bookmark, old_date)
+
+    def test_merge_tags_should_mark_bookmarks_as_modified(self):
+        target_tag = self.setup_tag(name="book")
+        source_tag = self.setup_tag(name="books")
+        old_date, bookmark, other_bookmark = self.setup_dated_bookmarks(source_tag)
+
+        merge_tags(target_tag, [source_tag.id])
+
+        self.assert_modified_only(bookmark, other_bookmark, old_date)
+
+    def test_delete_tags_should_mark_bookmarks_as_modified(self):
+        tag = self.setup_tag()
+        old_date, bookmark, other_bookmark = self.setup_dated_bookmarks(tag)
+
+        delete_tags(self.user, [tag.id])
+
+        self.assert_modified_only(bookmark, other_bookmark, old_date)
