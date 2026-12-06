@@ -113,3 +113,24 @@ class TagMutationTestCase(TestCase, BookmarkFactoryMixin):
         self.assertFalse(
             Bookmark.objects.filter(date_modified__gt=self.old_date).exists()
         )
+
+    def test_merge_ignores_foreign_sources_and_preserves_their_bookmarks(self):
+        target = self.setup_tag()
+        source = self.setup_tag()
+        foreign_user = User.objects.create(username="other")
+        foreign_tag = self.setup_tag(user=foreign_user)
+        bookmark = self.setup_bookmark(tags=[source], modified=self.old_date)
+        foreign_bookmark = self.setup_bookmark(
+            tags=[foreign_tag], user=foreign_user, modified=self.old_date
+        )
+
+        count = merge_tags(target, [source.id, foreign_tag.id, target.id, -1])
+
+        self.assertEqual(count, 1)
+        self.assertEqual(list(bookmark.tags.all()), [target])
+        self.assertFalse(Tag.objects.filter(id=source.id).exists())
+        self.assertTrue(Tag.objects.filter(id=foreign_tag.id).exists())
+        self.assertEqual(list(foreign_bookmark.tags.all()), [foreign_tag])
+        foreign_bookmark.refresh_from_db()
+        self.assertEqual(foreign_bookmark.date_modified, self.old_date)
+        self.assertEqual(merge_tags(target, [foreign_tag.id]), 0)

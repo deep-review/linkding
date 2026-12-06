@@ -64,7 +64,11 @@ def merge_tags(target_tag: Tag, tag_ids: list[int]) -> int:
     given tags. Marks the bookmarks whose tags changed as modified, and returns
     their number.
     """
-    source_tags = list(Tag.objects.filter(id__in=tag_ids).exclude(id=target_tag.id))
+    source_tags = list(
+        Tag.objects.filter(owner_id=target_tag.owner_id, id__in=tag_ids).exclude(
+            id=target_tag.id
+        )
+    )
     if not source_tags:
         return 0
 
