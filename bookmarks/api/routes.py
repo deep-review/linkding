@@ -310,7 +310,10 @@ class TagViewSet(
 
     @action(methods=["get"], detail=False)
     def unused(self, request: HttpRequest):
-        """Lists the tags of the user that no bookmark has, sorted by name."""
+        """
+        Lists the tags of the user that no bookmark has, sorted by name. The
+        query parameter limit gives the largest number of tags to list.
+        """
         unused_tags = Tag.objects.filter(
             owner=request.user, bookmark__isnull=True
         ).order_by("name")
