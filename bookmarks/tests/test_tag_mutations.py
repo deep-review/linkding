@@ -218,3 +218,35 @@ class TagMutationTestCase(TestCase, BookmarkFactoryMixin):
         bookmark.refresh_from_db()
         self.assertEqual(bookmark.date_modified, self.old_date)
         self.assertEqual(list(bookmark.tags.all()), [tag])
+
+    def test_delete_unused_only_skips_bookmark_queries(self):
+        used_tag = self.setup_tag()
+        unused_tag = self.setup_tag()
+        unselected_tag = self.setup_tag()
+        foreign_tag = self.setup_tag(user=self.setup_user())
+        bookmark = self.setup_bookmark(tags=[used_tag], modified=self.old_date)
+
+        with CaptureQueriesContext(connection) as queries:
+            count = delete_tags(
+                self.user,
+                [used_tag.id, unused_tag.id, foreign_tag.id],
+                unused_only=True,
+            )
+
+        self.assertEqual(count, 1)
+        self.assertFalse(Tag.objects.filter(id=unused_tag.id).exists())
+        for tag in [used_tag, unselected_tag, foreign_tag]:
+            self.assertTrue(Tag.objects.filter(id=tag.id).exists())
+        bookmark.refresh_from_db()
+        self.assertEqual(bookmark.date_modified, self.old_date)
+        self.assertEqual(list(bookmark.tags.all()), [used_tag])
+        bookmark_queries = [
+            query["sql"]
+            for query in queries
+            if query["sql"].startswith('UPDATE "bookmarks_bookmark"')
+            or (
+                query["sql"].startswith("SELECT ")
+                and 'FROM "bookmarks_bookmark"' in query["sql"]
+            )
+        ]
+        self.assertEqual(bookmark_queries, [])

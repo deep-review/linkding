@@ -128,12 +128,13 @@ def delete_tags(
         tags = tags.filter(bookmark__isnull=True)
 
     with transaction.atomic():
-        # Update while the relationships still identify the affected bookmarks.
-        # Keep their IDs in a subquery so bookmark count does not add parameters.
-        affected_bookmarks = Bookmark.objects.filter(owner=user, tags__in=tags)
-        Bookmark.objects.filter(pk__in=affected_bookmarks.values("pk")).update(
-            date_modified=timezone.now()
-        )
+        if not unused_only:
+            # Update while the relationships still identify the affected bookmarks.
+            # Keep their IDs in a subquery so bookmark count does not add parameters.
+            affected_bookmarks = Bookmark.objects.filter(owner=user, tags__in=tags)
+            Bookmark.objects.filter(pk__in=affected_bookmarks.values("pk")).update(
+                date_modified=timezone.now()
+            )
         _, deleted_per_model = tags.delete()
 
     return deleted_per_model.get("bookmarks.Tag", 0)
