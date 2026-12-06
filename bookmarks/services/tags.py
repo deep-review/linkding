@@ -51,7 +51,7 @@ def rename_tag(tag: Tag, new_name: str) -> int:
         tag.name = new_name
         tag.save()
         # The bookmarks now show the new tag name
-        return get_tagged_bookmarks(tag.name).update(date_modified=timezone.now())
+        return Bookmark.objects.filter(tags=tag).update(date_modified=timezone.now())
 
 
 # Keeps the insert of a merge within one statement of a moderate size
