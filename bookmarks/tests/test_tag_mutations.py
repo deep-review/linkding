@@ -4,6 +4,7 @@ from unittest.mock import patch
 from django.db import connection
 from django.db.models import QuerySet
 from django.test import TestCase
+from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 
 from bookmarks.models import Bookmark, Tag, User
@@ -59,6 +60,43 @@ class TagMutationTestCase(TestCase, BookmarkFactoryMixin):
             ]
         )
         return bookmarks
+
+    def test_rename_identical_name_preserves_timestamps_without_writes(self):
+        tag = self.setup_tag(name="same")
+        foreign_tag = self.setup_tag(name="same", user=self.setup_user())
+        duplicate_tag = self.setup_tag(name="SAME")
+        bookmarks = [
+            self.setup_bookmark(tags=[tag], modified=self.old_date),
+            self.setup_bookmark(tags=[tag], modified=self.old_date),
+        ]
+        self.setup_bookmark(tags=[foreign_tag])
+        self.setup_bookmark(tags=[duplicate_tag])
+
+        with CaptureQueriesContext(connection) as queries:
+            count = rename_tag(tag, "same")
+
+        self.assertEqual(count, 2)
+        for bookmark in bookmarks:
+            bookmark.refresh_from_db()
+            self.assertEqual(bookmark.date_modified, self.old_date)
+        self.assertFalse(any(query["sql"].startswith("UPDATE ") for query in queries))
+
+    def test_rename_identical_name_without_bookmarks_returns_zero(self):
+        tag = self.setup_tag(name="same")
+
+        with self.assertNumQueries(1):
+            self.assertEqual(rename_tag(tag, "same"), 0)
+
+    def test_rename_capitalization_updates_bookmarks(self):
+        tag = self.setup_tag(name="python")
+        bookmark = self.setup_bookmark(tags=[tag], modified=self.old_date)
+
+        self.assertEqual(rename_tag(tag, "Python"), 1)
+
+        tag.refresh_from_db()
+        self.assertEqual(tag.name, "Python")
+        bookmark.refresh_from_db()
+        self.assertGreater(bookmark.date_modified, self.old_date)
 
     def test_merge_transfers_every_bookmark_across_batches(self):
         source = self.setup_tag()

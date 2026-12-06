@@ -47,6 +47,9 @@ def rename_tag(tag: Tag, new_name: str) -> int:
     Renames the tag and marks the bookmarks that have it as modified.
     Returns the number of bookmarks that have the tag.
     """
+    if tag.name == new_name:
+        return Bookmark.objects.filter(tags=tag).count()
+
     with transaction.atomic():
         tag.name = new_name
         tag.save()
