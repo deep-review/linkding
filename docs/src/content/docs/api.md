@@ -393,7 +393,7 @@ The response contains the renamed tag, and in `bookmark_count` the number of boo
 POST /api/tags/<id>/merge/
 ```
 
-Merges other tags into the tag with the given ID. Bookmarks that have one of the other tags get the tag with the given ID, and the other tags are deleted.
+Merges other tags owned by the authenticated user into the tag with the given ID. IDs of other users' tags are ignored. Bookmarks that have one of the merged tags get the tag with the given ID, and the merged tags are deleted.
 
 Example payload:
 
@@ -403,7 +403,7 @@ Example payload:
 }
 ```
 
-The response contains the tag with the given ID, and in `bookmarks_updated` the number of bookmarks that had one of the other tags.
+The response contains the tag with the given ID, and in `bookmarks_updated` the number of bookmarks that had one of the merged tags.
 
 **List unused**
 

@@ -44,7 +44,8 @@ def get_tagged_bookmarks(tag_name: str):
 
 def rename_tag(tag: Tag, new_name: str) -> int:
     """
-    Renames the tag and marks the bookmarks that have it as modified.
+    Renames the tag and marks the bookmarks that have it as modified only
+    when the name changes, including capitalization changes.
     Returns the number of bookmarks that have the tag.
     """
     if tag.name == new_name:
@@ -63,9 +64,9 @@ MERGE_BATCH_SIZE = 500
 
 def merge_tags(target_tag: Tag, tag_ids: list[int]) -> int:
     """
-    Moves the bookmarks of the given tags to the target tag, then deletes the
-    given tags. Marks the bookmarks whose tags changed as modified, and returns
-    their number.
+    Moves the bookmarks of the given tags owned by the target tag's owner to
+    the target tag, then deletes those source tags. Ignores other owners' tags.
+    Marks the bookmarks whose tags changed as modified, and returns their number.
     """
     source_tags = list(
         Tag.objects.filter(owner_id=target_tag.owner_id, id__in=tag_ids).exclude(
