@@ -367,6 +367,76 @@ DELETE /api/tags/<id>/
 
 Deletes a tag by ID.
 
+**Rename**
+
+```
+POST /api/tags/<id>/rename/
+```
+
+Renames a tag. Spaces in the name are replaced with dashes. Fails with status `400` if another tag already has the name, ignoring case.
+
+Example payload:
+
+```json
+{
+  "name": "new-name"
+}
+```
+
+The response contains the renamed tag, and in `bookmark_count` the number of bookmarks that have the tag.
+
+**Merge**
+
+```
+POST /api/tags/<id>/merge/
+```
+
+Merges other tags into the tag with the given ID. Bookmarks that have one of the other tags get the tag with the given ID, and the other tags are deleted.
+
+Example payload:
+
+```json
+{
+  "tag_ids": [2, 3]
+}
+```
+
+The response contains the tag with the given ID, and in `bookmarks_updated` the number of bookmarks that received it.
+
+**List unused**
+
+```
+GET /api/tags/unused/
+```
+
+Lists the tags that no bookmark uses, sorted by name.
+
+Parameters:
+
+- `limit` - Limits the max. number of results.
+
+**Bulk delete**
+
+```
+POST /api/tags/bulk-delete/
+```
+
+Deletes several tags at once.
+
+Example payload:
+
+```json
+{
+  "tag_ids": [2, 3],
+  "unused_only": false
+}
+```
+
+- `tag_ids` - The IDs of the tags to delete.
+- `unused_only` - Only delete tags that no bookmark uses. Without `tag_ids`, this deletes all unused tags.
+
+The response contains the number of deleted tags in `deleted`.
+
 ### Bundles
 
 **List**

@@ -23,8 +23,16 @@ from bookmarks.models import (
     BookmarkSearch,
     Tag,
     User,
+    sanitize_tag_name,
 )
-from bookmarks.services import assets, auto_tagging, bookmarks, bundles, website_loader
+from bookmarks.services import (
+    assets,
+    auto_tagging,
+    bookmarks,
+    bundles,
+    tags,
+    website_loader,
+)
 from bookmarks.type_defs import HttpRequest
 from bookmarks.views import access
 
@@ -253,6 +261,79 @@ class TagViewSet(
 
     def get_serializer_context(self):
         return {"user": self.request.user}
+
+    @action(methods=["post"], detail=True)
+    def rename(self, request: HttpRequest, pk):
+        tag = self.get_object()
+        name = sanitize_tag_name(str(request.data.get("name", "")))
+
+        if not name:
+            return Response(
+                {"error": "A name is required."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        if len(name) > 64:
+            return Response(
+                {"error": "Tag names can have at most 64 characters."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        if (
+            Tag.objects.filter(owner=request.user, name__iexact=name)
+            .exclude(id=tag.id)
+            .exists()
+        ):
+            return Response(
+                {"error": f'Tag "{tag.name}" already exists.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        tag = tags.rename_tag(tag, name)
+        data = self.get_serializer(tag).data
+        data["bookmark_count"] = tags.get_tagged_bookmarks(tag.name).count()
+        return Response(data, status=status.HTTP_200_OK)
+
+    @action(methods=["post"], detail=True)
+    def merge(self, request: HttpRequest, pk):
+        target_tag = self.get_object()
+        tag_ids = request.data.get("tag_ids")
+
+        if not isinstance(tag_ids, list) or not tag_ids:
+            return Response(
+                {"error": "tag_ids must be a non-empty list of tag ids."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        bookmark_count = tags.merge_tags(target_tag, tag_ids)
+        data = self.get_serializer(target_tag).data
+        data["bookmarks_updated"] = bookmark_count
+        return Response(data, status=status.HTTP_200_OK)
+
+    @action(methods=["get"], detail=False)
+    def unused(self, request: HttpRequest):
+        unused_tags = Tag.objects.filter(
+            owner=request.user, bookmark__isnull=True
+        ).order_by("name")
+
+        limit = request.GET.get("limit")
+        if limit:
+            unused_tags = unused_tags[:limit]
+
+        serializer = self.get_serializer(unused_tags, many=True)
+        return Response(serializer.data, status=status.HTTP_200_OK)
+
+    @action(methods=["post"], detail=False, url_path="bulk-delete")
+    def bulk_delete(self, request: HttpRequest):
+        tag_ids = request.data.get("tag_ids")
+        unused_only = request.data.get("unused_only") is True
+
+        if tag_ids is None and not unused_only:
+            return Response(
+                {"error": "Provide tag_ids, or set unused_only to delete unused tags."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        deleted = tags.delete_tags(request.user, tag_ids, unused_only)
+        return Response({"deleted": deleted}, status=status.HTTP_200_OK)
 
 
 class UserViewSet(viewsets.GenericViewSet):

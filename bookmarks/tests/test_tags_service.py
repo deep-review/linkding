@@ -4,7 +4,13 @@ from django.test import TestCase
 from django.utils import timezone
 
 from bookmarks.models import Tag
-from bookmarks.services.tags import get_or_create_tag, get_or_create_tags
+from bookmarks.services.tags import (
+    delete_tags,
+    get_or_create_tag,
+    get_or_create_tags,
+    merge_tags,
+    rename_tag,
+)
 from bookmarks.tests.helpers import BookmarkFactoryMixin
 
 
@@ -67,3 +73,40 @@ class TagServiceTestCase(TestCase, BookmarkFactoryMixin):
 
         self.assertEqual(len(tags), 1)
         self.assertListEqual(tags, [books_tag])
+
+    def test_rename_tag(self):
+        tag = self.setup_tag(name="book")
+
+        rename_tag(tag, "books")
+
+        tag.refresh_from_db()
+        self.assertEqual(tag.name, "books")
+
+    def test_merge_tags_should_move_bookmarks_to_target_tag(self):
+        target_tag = self.setup_tag(name="book")
+        source_tag = self.setup_tag(name="books")
+        bookmark = self.setup_bookmark(tags=[source_tag])
+
+        count = merge_tags(target_tag, [source_tag.id])
+
+        self.assertEqual(count, 1)
+        self.assertEqual(list(bookmark.tags.all()), [target_tag])
+        self.assertFalse(Tag.objects.filter(id=source_tag.id).exists())
+
+    def test_merge_tags_should_ignore_target_tag_in_tag_ids(self):
+        target_tag = self.setup_tag(name="book")
+
+        count = merge_tags(target_tag, [target_tag.id])
+
+        self.assertEqual(count, 0)
+        self.assertTrue(Tag.objects.filter(id=target_tag.id).exists())
+
+    def test_delete_tags(self):
+        tag1 = self.setup_tag()
+        tag2 = self.setup_tag()
+
+        deleted = delete_tags(self.user, [tag1.id])
+
+        self.assertEqual(deleted, 1)
+        self.assertFalse(Tag.objects.filter(id=tag1.id).exists())
+        self.assertTrue(Tag.objects.filter(id=tag2.id).exists())
