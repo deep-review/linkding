@@ -1,11 +1,13 @@
 import datetime
 from unittest.mock import patch
 
+from django.db import connection
+from django.db.models import QuerySet
 from django.test import TestCase
 from django.utils import timezone
 
 from bookmarks.models import Bookmark, Tag, User
-from bookmarks.services.tags import merge_tags, rename_tag
+from bookmarks.services.tags import delete_tags, merge_tags, rename_tag
 from bookmarks.tests.helpers import BookmarkFactoryMixin
 
 
@@ -134,3 +136,47 @@ class TagMutationTestCase(TestCase, BookmarkFactoryMixin):
         foreign_bookmark.refresh_from_db()
         self.assertEqual(foreign_bookmark.date_modified, self.old_date)
         self.assertEqual(merge_tags(target, [foreign_tag.id]), 0)
+
+    def test_delete_update_parameter_count_does_not_grow_with_bookmarks(self):
+        parameter_counts = []
+
+        def capture_update(execute, sql, params, many, context):
+            if sql.startswith('UPDATE "bookmarks_bookmark"'):
+                parameter_counts.append(len(params))
+            return execute(sql, params, many, context)
+
+        unrelated = self.setup_bookmark(modified=self.old_date)
+        for count in [1, 1001]:
+            tag = self.setup_tag()
+            bookmarks = self.create_tagged_bookmarks(tag, count)
+            with connection.execute_wrapper(capture_update):
+                deleted = delete_tags(self.user, [tag.id])
+
+            self.assertEqual(deleted, 1)
+            self.assertFalse(Tag.objects.filter(id=tag.id).exists())
+            self.assertEqual(
+                Bookmark.objects.filter(
+                    id__in=[bookmark.id for bookmark in bookmarks],
+                    date_modified__gt=self.old_date,
+                ).count(),
+                count,
+            )
+
+        unrelated.refresh_from_db()
+        self.assertEqual(unrelated.date_modified, self.old_date)
+        self.assertEqual(len(parameter_counts), 2)
+        self.assertEqual(parameter_counts[0], parameter_counts[1])
+
+    def test_delete_rolls_back_timestamp_update_when_deletion_fails(self):
+        tag = self.setup_tag()
+        bookmark = self.setup_bookmark(tags=[tag], modified=self.old_date)
+
+        with (
+            patch.object(QuerySet, "delete", side_effect=RuntimeError("delete failed")),
+            self.assertRaisesMessage(RuntimeError, "delete failed"),
+        ):
+            delete_tags(self.user, [tag.id])
+
+        bookmark.refresh_from_db()
+        self.assertEqual(bookmark.date_modified, self.old_date)
+        self.assertEqual(list(bookmark.tags.all()), [tag])
