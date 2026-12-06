@@ -3,6 +3,7 @@ import operator
 
 from django.contrib.auth.models import User
 from django.db import transaction
+from django.db.models import QuerySet
 from django.utils import timezone
 
 from bookmarks.models import Bookmark, Tag
@@ -53,6 +54,10 @@ def rename_tag(tag: Tag, new_name: str) -> int:
         return get_tagged_bookmarks(tag.name).update(date_modified=timezone.now())
 
 
+# Keeps the insert of a merge within one statement of a moderate size
+MAX_MERGED_BOOKMARKS = 500
+
+
 def merge_tags(target_tag: Tag, tag_ids: list[int]) -> int:
     """
     Moves the bookmarks of the given tags to the target tag, then deletes the
@@ -72,7 +77,7 @@ def merge_tags(target_tag: Tag, tag_ids: list[int]) -> int:
         bookmark_ids = list(
             Bookmark.objects.filter(tags__in=source_tags)
             .values_list("id", flat=True)
-            .distinct()
+            .distinct()[:MAX_MERGED_BOOKMARKS]
         )
 
         BookmarkTag.objects.bulk_create(
@@ -101,7 +106,7 @@ def delete_tags(
     Marks the bookmarks that had one of the deleted tags as modified.
     Returns the number of deleted tags.
     """
-    tags = Tag.objects.filter(owner=user, id__in=tag_ids)
+    tags = _tags_of(user, tag_ids)
     if unused_only:
         tags = tags.filter(bookmark__isnull=True)
 
@@ -116,6 +121,10 @@ def delete_tags(
         _mark_as_modified(user, bookmark_ids)
 
     return deleted_per_model.get("bookmarks.Tag", 0)
+
+
+def _tags_of(user: User, tag_ids: list[int] | None) -> QuerySet[Tag]:
+    return Tag.objects.filter(owner=user, id__in=tag_ids)
 
 
 def _mark_as_modified(user: User, bookmark_ids: list[int]) -> int:
