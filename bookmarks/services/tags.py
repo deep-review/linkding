@@ -89,7 +89,8 @@ def delete_tags(
     """
     Deletes tags of the user. Without tag_ids, all tags of the user are
     considered. With unused_only, only tags that no bookmark uses are deleted.
-    Returns the number of deleted tags.
+    Deleting a tag also removes it from the bookmarks that have it; the
+    bookmarks themselves are kept. Returns the number of deleted tags.
     """
     tags = Tag.objects.filter(owner=user, id__in=tag_ids)
     if unused_only:

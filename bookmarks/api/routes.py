@@ -310,6 +310,7 @@ class TagViewSet(
 
     @action(methods=["get"], detail=False)
     def unused(self, request: HttpRequest):
+        """Lists the tags of the user that no bookmark has, sorted by name."""
         unused_tags = Tag.objects.filter(
             owner=request.user, bookmark__isnull=True
         ).order_by("name")
