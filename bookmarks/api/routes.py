@@ -310,22 +310,13 @@ class TagViewSet(
 
     @action(methods=["get"], detail=False)
     def unused(self, request: HttpRequest):
-        """
-        Lists the tags of the user that no bookmark has, sorted by name. The
-        query parameter limit gives the largest number of tags to list.
-        """
         unused_tags = Tag.objects.filter(
             owner=request.user, bookmark__isnull=True
         ).order_by("name")
 
         limit = request.GET.get("limit")
         if limit:
-            if not (limit.isascii() and limit.isdigit()):
-                return Response(
-                    {"error": "The limit must be a whole number."},
-                    status=status.HTTP_400_BAD_REQUEST,
-                )
-            unused_tags = unused_tags[: int(limit)]
+            unused_tags = unused_tags[:limit]
 
         serializer = self.get_serializer(unused_tags, many=True)
         return Response(serializer.data, status=status.HTTP_200_OK)
