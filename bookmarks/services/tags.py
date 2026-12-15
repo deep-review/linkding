@@ -16,6 +16,7 @@ def get_or_create_tags(tag_names: list[str], user: User):
 
 
 def get_or_create_tag(name: str, user: User):
+    """Return the tag of the user with this name, ignoring case, and create it if the user has none."""
     try:
         return Tag.objects.get(name__iexact=name, owner=user)
     except Tag.DoesNotExist:
