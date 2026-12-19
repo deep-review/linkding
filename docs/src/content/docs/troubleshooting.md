@@ -62,3 +62,16 @@ This is a security measure to prevent users from using linkding to access intern
 Blocked requests are logged as warnings in the application logs.
 
 If you want linkding to load metadata for such URLs, add the respective hosts to the `LD_ALLOWED_INTERNAL_HOSTS` option, or set it to `*` to allow all hosts.
+
+## Container stops at startup with `Database migration failed`
+
+When the Docker container starts, linkding first migrates the database to the schema that the current version needs.
+If the migration fails, linkding retries it four more times, five seconds apart, so that a database server that is still starting has time to accept connections.
+If the last attempt fails too, the container stops with the message `Database migration failed after 5 attempts, stopping.` instead of starting linkding on a database it can not work with.
+Depending on the restart policy of the container, Docker then starts it again, which runs the migration again.
+
+To find the cause, check the container logs (`docker logs linkding`) for the error that the migration printed before this message. Common causes are:
+- When using PostgreSQL, the database server is not reachable, or the [database options](/options#ld_db_engine) are not correct.
+- When using SQLite, the data folder is not writable for the container, or the disk is full.
+
+If you can not resolve the error, open an issue with the error from the logs.
