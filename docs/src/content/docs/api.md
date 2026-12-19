@@ -71,6 +71,10 @@ Example response:
 }
 ```
 
+Earlier versions also returned the properties `website_title` and `website_description`, which were always `null`.
+They have been removed. Use `title` and `description` instead, or the `metadata` property of the check endpoint to get
+the title and description scraped from the website.
+
 **List Archived**
 
 ```

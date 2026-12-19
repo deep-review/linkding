@@ -71,8 +71,6 @@ class BookmarksApiTestCase(LinkdingApiTestCase, BookmarkFactoryMixin):
             expectation["date_modified"] = bookmark.date_modified.isoformat().replace(
                 "+00:00", "Z"
             )
-            expectation["website_title"] = None
-            expectation["website_description"] = None
             expectations.append(expectation)
 
         for data in data_list:
@@ -104,7 +102,7 @@ class BookmarksApiTestCase(LinkdingApiTestCase, BookmarkFactoryMixin):
         )
         self.assertBookmarkListEqual(response.data["results"], bookmarks)
 
-    def test_list_bookmarks_returns_none_for_website_title_and_description(self):
+    def test_list_bookmarks_does_not_return_website_title_and_description(self):
         self.authenticate()
         bookmark = self.setup_bookmark()
         bookmark.website_title = "Website title"
@@ -114,8 +112,8 @@ class BookmarksApiTestCase(LinkdingApiTestCase, BookmarkFactoryMixin):
         response = self.get(
             reverse("linkding:bookmark-list"), expected_status_code=status.HTTP_200_OK
         )
-        self.assertIsNone(response.data["results"][0]["website_title"])
-        self.assertIsNone(response.data["results"][0]["website_description"])
+        self.assertNotIn("website_title", response.data["results"][0])
+        self.assertNotIn("website_description", response.data["results"][0])
 
     def test_list_bookmarks_does_not_return_archived_bookmarks(self):
         self.authenticate()
