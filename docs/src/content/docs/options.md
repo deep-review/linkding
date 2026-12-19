@@ -388,6 +388,23 @@ See `single-file --help` for complete list of arguments, or browse source: https
 
 Example: `LD_SINGLEFILE_OPTIONS=--user-agent="Mozilla/5.0 (Macintosh; Intel Mac OS X 10.15; rv:124.0) Gecko/20100101 Firefox/124.0"`
 
+### `LD_DELETE_ORPHANED_ASSET_FILES`
+
+Values: `True`, `False` | Default = `False`
+
+When enabled, linkding deletes files in the `assets` folder of the data folder that no bookmark asset in the database references, each time the background task processor starts.
+Such files are left behind for example by snapshots that failed or timed out while they were created.
+Only files that were last modified more than 24 hours ago are deleted, and nothing is deleted when the database does not reference any asset file at all.
+Subfolders, their contents and symbolic links are never deleted.
+This option has no effect when background tasks are disabled with [`LD_DISABLE_BACKGROUND_TASKS`](#ld_disable_background_tasks).
+
+:::caution
+Deleted files can not be recovered.
+Only enable this option if linkding is the only application that stores files in the `assets` folder, and if the folder is used by a single linkding installation.
+Do not enable it while you restore a backup in which the database and the `assets` folder are not from the same point in time (see [Backups](/backups)), because linkding then deletes the files that the restored database does not reference.
+Create a [full backup](/backups#full-backup) before enabling this option for the first time.
+:::
+
 ### `LD_DISABLE_REQUEST_LOGS`
 
 Values: `true` or `false` | Default =  `false`

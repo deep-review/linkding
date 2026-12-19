@@ -2,6 +2,7 @@ import gzip
 import logging
 import os
 import shutil
+from datetime import timedelta
 from typing import BinaryIO
 from wsgiref.util import FileWrapper
 
@@ -283,6 +284,76 @@ def remove_asset(asset: BookmarkAsset):
     asset.delete()
     bookmark.date_modified = timezone.now()
     bookmark.save()
+
+
+# Files younger than this are never treated as orphaned. Snapshots and uploads
+# write their file before the asset that references it is saved, and a snapshot
+# keeps a temporary file in the asset folder while it is created, so a recent
+# file without an asset may still be in use.
+ORPHANED_ASSET_FILE_MIN_AGE = timedelta(hours=24)
+
+
+def delete_orphaned_asset_files(
+    min_age: timedelta = ORPHANED_ASSET_FILE_MIN_AGE,
+) -> list[str]:
+    """
+    Deletes files in the asset folder that no asset references, such as
+    temporary files left behind by failed snapshots. Only regular files at the
+    top level of the folder that were last modified more than `min_age` ago are
+    deleted. Returns the names of the deleted files.
+    """
+    asset_folder = settings.LD_ASSET_FOLDER
+    if not os.path.isdir(asset_folder):
+        return []
+
+    # List the files before reading the referenced names, so that a file whose
+    # asset is saved in between is never seen as orphaned
+    cutoff = (timezone.now() - min_age).timestamp()
+    candidates = []
+    with os.scandir(asset_folder) as entries:
+        for entry in entries:
+            try:
+                if not entry.is_file(follow_symlinks=False):
+                    continue
+                if entry.stat(follow_symlinks=False).st_mtime > cutoff:
+                    continue
+            except FileNotFoundError:
+                # Removed since the folder was listed
+                continue
+            candidates.append(entry.name)
+
+    referenced = set(
+        BookmarkAsset.objects.exclude(file="").values_list("file", flat=True)
+    )
+    # A database without any asset file, for example a new or wrong database
+    # that the container was started against, would make every file look
+    # orphaned. Do nothing in that case.
+    if not referenced:
+        if candidates:
+            logger.warning(
+                "No asset in the database references a file, skipping deletion "
+                f"of orphaned asset files. folder={asset_folder}"
+            )
+        return []
+
+    deleted = []
+    for name in candidates:
+        if name in referenced:
+            continue
+        try:
+            os.remove(os.path.join(asset_folder, name))
+        except FileNotFoundError:
+            # Deleted concurrently, for example by another worker
+            continue
+        except OSError as error:
+            logger.error(
+                f"Failed to delete orphaned asset file: {name}", exc_info=error
+            )
+            continue
+        logger.info(f"Deleted orphaned asset file: {name}")
+        deleted.append(name)
+
+    return deleted
 
 
 def _generate_asset_filename(

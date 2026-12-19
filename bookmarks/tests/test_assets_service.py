@@ -777,3 +777,75 @@ class AssetServiceTestCase(TestCase, BookmarkFactoryMixin):
         # Verify bookmark modified date is updated
         bookmark.refresh_from_db()
         self.assertGreater(bookmark.date_modified, initial_modified)
+
+    def create_file_in_assets_dir(self, name: str, age: timedelta) -> str:
+        filepath = os.path.join(self.assets_dir, name)
+        with open(filepath, "w") as f:
+            f.write("test")
+        mtime = (timezone.now() - age).timestamp()
+        os.utime(filepath, (mtime, mtime))
+        return filepath
+
+    @disable_logging
+    def test_delete_orphaned_asset_files_deletes_old_unreferenced_files(self):
+        bookmark = self.setup_bookmark()
+        self.setup_asset(bookmark, file="referenced.html.gz")
+        referenced = self.create_file_in_assets_dir(
+            "referenced.html.gz", timedelta(days=2)
+        )
+        orphaned = self.create_file_in_assets_dir(
+            "snapshot_2023-08-11_214511_https___example.com.tmp", timedelta(days=2)
+        )
+
+        deleted = assets.delete_orphaned_asset_files()
+
+        self.assertEqual(
+            deleted, ["snapshot_2023-08-11_214511_https___example.com.tmp"]
+        )
+        self.assertTrue(os.path.exists(referenced))
+        self.assertFalse(os.path.exists(orphaned))
+
+    def test_delete_orphaned_asset_files_keeps_recent_files(self):
+        bookmark = self.setup_bookmark()
+        self.setup_asset(bookmark, file="referenced.html.gz")
+        recent = self.create_file_in_assets_dir("in_progress.tmp", timedelta(hours=1))
+
+        deleted = assets.delete_orphaned_asset_files()
+
+        self.assertEqual(deleted, [])
+        self.assertTrue(os.path.exists(recent))
+
+    def test_delete_orphaned_asset_files_keeps_directories(self):
+        bookmark = self.setup_bookmark()
+        self.setup_asset(bookmark, file="referenced.html.gz")
+        directory = os.path.join(self.assets_dir, "subfolder")
+        os.mkdir(directory)
+        mtime = (timezone.now() - timedelta(days=2)).timestamp()
+        os.utime(directory, (mtime, mtime))
+
+        deleted = assets.delete_orphaned_asset_files()
+
+        self.assertEqual(deleted, [])
+        self.assertTrue(os.path.isdir(directory))
+
+    @disable_logging
+    def test_delete_orphaned_asset_files_does_nothing_without_referenced_files(self):
+        # An asset without a file, such as a pending snapshot, references nothing
+        bookmark = self.setup_bookmark()
+        asset = self.setup_asset(bookmark, status=BookmarkAsset.STATUS_PENDING)
+        asset.file = ""
+        asset.save()
+        unreferenced = self.create_file_in_assets_dir(
+            "upload_2023-08-11_214511_file.txt.gz", timedelta(days=2)
+        )
+
+        deleted = assets.delete_orphaned_asset_files()
+
+        self.assertEqual(deleted, [])
+        self.assertTrue(os.path.exists(unreferenced))
+
+    def test_delete_orphaned_asset_files_handles_missing_folder(self):
+        with override_settings(
+            LD_ASSET_FOLDER=os.path.join(self.assets_dir, "missing")
+        ):
+            self.assertEqual(assets.delete_orphaned_asset_files(), [])
