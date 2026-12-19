@@ -333,6 +333,31 @@ def _process_html_snapshots_on_startup():
         _process_html_snapshots_task()
 
 
+def is_orphaned_asset_file_deletion_active() -> bool:
+    return (
+        settings.LD_DELETE_ORPHANED_ASSET_FILES
+        and not settings.LD_DISABLE_BACKGROUND_TASKS
+    )
+
+
+@huey.on_startup()
+def _delete_orphaned_asset_files_on_startup():
+    # This hook runs once per consumer worker. Deleting files is idempotent, so
+    # the additional tasks find nothing left to delete.
+    if is_orphaned_asset_file_deletion_active():
+        _delete_orphaned_asset_files_task()
+
+
+@task()
+def _delete_orphaned_asset_files_task():
+    # The option may have been disabled since the task was queued
+    if not is_orphaned_asset_file_deletion_active():
+        return
+
+    deleted = assets.delete_orphaned_asset_files()
+    logger.info(f"Deleted {len(deleted)} orphaned asset files")
+
+
 def _create_html_snapshot(asset: BookmarkAsset):
     logger.info(f"Create HTML snapshot for bookmark. url={asset.bookmark.url}")
 

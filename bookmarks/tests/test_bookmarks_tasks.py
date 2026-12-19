@@ -1,8 +1,11 @@
+import os
+from datetime import timedelta
 from unittest import mock
 
 import waybackpy
 from django.contrib.auth.models import User
 from django.test import TestCase, override_settings
+from django.utils import timezone
 from huey.contrib.djhuey import HUEY as huey
 from waybackpy.exceptions import WaybackError
 
@@ -845,3 +848,57 @@ class BookmarkTasksTestCase(TestCase, BookmarkFactoryMixin):
             bookmark.refresh_from_db()
             self.assertEqual(bookmark.title, "New title")
             self.assertEqual(bookmark.description, "New description")
+
+    def setup_orphaned_asset_file(self) -> str:
+        self.setup_temp_assets_dir()
+        bookmark = self.setup_bookmark()
+        asset = self.setup_asset(bookmark)
+        self.setup_asset_file(asset)
+
+        filepath = os.path.join(self.assets_dir, "orphaned.tmp")
+        with open(filepath, "w") as f:
+            f.write("test")
+        mtime = (timezone.now() - timedelta(days=2)).timestamp()
+        os.utime(filepath, (mtime, mtime))
+        return filepath
+
+    # The settings are overridden after the temporary asset folder is set up,
+    # so that the overrides are undone in the reverse order
+
+    def test_delete_orphaned_asset_files_disabled_by_default(self):
+        filepath = self.setup_orphaned_asset_file()
+
+        tasks._delete_orphaned_asset_files_on_startup()
+
+        self.assertEqual(self.executed_count(), 0)
+        self.assertTrue(os.path.exists(filepath))
+
+    def test_delete_orphaned_asset_files_on_startup_when_enabled(self):
+        filepath = self.setup_orphaned_asset_file()
+
+        with self.settings(LD_DELETE_ORPHANED_ASSET_FILES=True):
+            tasks._delete_orphaned_asset_files_on_startup()
+
+        self.assertEqual(self.executed_count(), 1)
+        self.assertFalse(os.path.exists(filepath))
+
+    def test_delete_orphaned_asset_files_not_run_when_background_tasks_disabled(
+        self,
+    ):
+        filepath = self.setup_orphaned_asset_file()
+
+        with self.settings(
+            LD_DELETE_ORPHANED_ASSET_FILES=True, LD_DISABLE_BACKGROUND_TASKS=True
+        ):
+            tasks._delete_orphaned_asset_files_on_startup()
+
+        self.assertEqual(self.executed_count(), 0)
+        self.assertTrue(os.path.exists(filepath))
+
+    def test_delete_orphaned_asset_files_task_skips_when_disabled(self):
+        filepath = self.setup_orphaned_asset_file()
+
+        tasks._delete_orphaned_asset_files_task()
+
+        self.assertEqual(self.executed_count(), 1)
+        self.assertTrue(os.path.exists(filepath))
