@@ -29,11 +29,6 @@ class BookmarkListSerializer(ListSerializer):
         return super().to_representation(data)
 
 
-class EmtpyField(serializers.ReadOnlyField):
-    def to_representation(self, value):
-        return None
-
-
 class BookmarkBundleSerializer(serializers.ModelSerializer):
     class Meta:
         model = BookmarkBundle
@@ -80,16 +75,12 @@ class BookmarkSerializer(serializers.ModelSerializer):
             "tag_names",
             "date_added",
             "date_modified",
-            "website_title",
-            "website_description",
         ]
         read_only_fields = [
             "web_archive_snapshot_url",
             "favicon_url",
             "preview_image_url",
             "tag_names",
-            "website_title",
-            "website_description",
         ]
         list_serializer_class = BookmarkListSerializer
 
@@ -99,9 +90,6 @@ class BookmarkSerializer(serializers.ModelSerializer):
     favicon_url = serializers.SerializerMethodField()
     preview_image_url = serializers.SerializerMethodField()
     web_archive_snapshot_url = serializers.SerializerMethodField()
-    # Add dummy website title and description fields for backwards compatibility but keep them empty
-    website_title = EmtpyField()
-    website_description = EmtpyField()
     # these are optional
     date_added = serializers.DateTimeField(required=False)
     date_modified = serializers.DateTimeField(required=False)
