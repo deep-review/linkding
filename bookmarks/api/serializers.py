@@ -1,4 +1,4 @@
-from urllib.parse import urlparse
+from urllib.parse import urlparse, urlsplit
 
 from django.db.models import prefetch_related_objects
 from django.templatetags.static import static
@@ -113,7 +113,11 @@ class BookmarkSerializer(serializers.ModelSerializer):
     date_modified = serializers.DateTimeField(required=False)
 
     def get_domain(self, obj: Bookmark):
-        return urlparse(obj.url).hostname
+        try:
+            return urlsplit(obj.url).hostname
+        except ValueError:
+            # A stored URL that cannot be parsed has no domain
+            return None
 
     def get_favicon_url(self, obj: Bookmark):
         if not obj.favicon_file:
