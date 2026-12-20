@@ -152,6 +152,18 @@ class BookmarksApiTestCase(LinkdingApiTestCase, BookmarkFactoryMixin):
         )
         self.assertBookmarkListEqual(response.data["results"], bookmarks)
 
+    def test_list_bookmarks_should_filter_by_tag(self):
+        self.authenticate()
+        tag = self.setup_tag(name="reading")
+        tagged_bookmarks = [self.setup_bookmark(tags=[tag]) for _ in range(3)]
+        self.setup_numbered_bookmarks(5)
+
+        response = self.get(
+            reverse("linkding:bookmark-list") + "?tag=reading",
+            expected_status_code=status.HTTP_200_OK,
+        )
+        self.assertBookmarkListEqual(response.data["results"], tagged_bookmarks)
+
     def test_list_bookmarks_filter_unread(self):
         self.authenticate()
         unread_bookmarks = self.setup_numbered_bookmarks(5, unread=True)

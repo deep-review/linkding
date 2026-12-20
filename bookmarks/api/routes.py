@@ -58,7 +58,12 @@ class BookmarkViewSet(
         user = self.request.user
         search = BookmarkSearch.from_request(self.request, self.request.GET)
         if self.action == "list":
-            return queries.query_bookmarks(user, user.profile, search)
+            query_set = queries.query_bookmarks(user, user.profile, search)
+            # Optional filter by the name of a single tag
+            tag_name = self.request.GET.get("tag")
+            if tag_name:
+                query_set = query_set.filter(tags__name=tag_name)
+            return query_set
         elif self.action == "archived":
             return queries.query_archived_bookmarks(user, user.profile, search)
         elif self.action == "shared":
