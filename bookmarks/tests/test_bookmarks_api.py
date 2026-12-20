@@ -73,6 +73,7 @@ class BookmarksApiTestCase(LinkdingApiTestCase, BookmarkFactoryMixin):
             )
             expectation["website_title"] = None
             expectation["website_description"] = None
+            expectation["domain"] = urllib.parse.urlparse(bookmark.url).hostname
             expectations.append(expectation)
 
         for data in data_list:
@@ -103,6 +104,16 @@ class BookmarksApiTestCase(LinkdingApiTestCase, BookmarkFactoryMixin):
             reverse("linkding:bookmark-list"), expected_status_code=status.HTTP_200_OK
         )
         self.assertBookmarkListEqual(response.data["results"], bookmarks)
+
+    def test_list_bookmarks_returns_domain(self):
+        self.authenticate()
+        bookmark = self.setup_bookmark(url="https://www.example.com/some/page")
+
+        response = self.get(
+            reverse("linkding:bookmark-list"), expected_status_code=status.HTTP_200_OK
+        )
+        self.assertEqual(response.data["results"][0]["id"], bookmark.id)
+        self.assertEqual(response.data["results"][0]["domain"], "www.example.com")
 
     def test_list_bookmarks_returns_none_for_website_title_and_description(self):
         self.authenticate()

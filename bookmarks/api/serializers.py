@@ -1,3 +1,5 @@
+from urllib.parse import urlparse
+
 from django.db.models import prefetch_related_objects
 from django.templatetags.static import static
 from rest_framework import serializers
@@ -82,6 +84,7 @@ class BookmarkSerializer(serializers.ModelSerializer):
             "date_modified",
             "website_title",
             "website_description",
+            "domain",
         ]
         read_only_fields = [
             "web_archive_snapshot_url",
@@ -90,6 +93,7 @@ class BookmarkSerializer(serializers.ModelSerializer):
             "tag_names",
             "website_title",
             "website_description",
+            "domain",
         ]
         list_serializer_class = BookmarkListSerializer
 
@@ -99,12 +103,17 @@ class BookmarkSerializer(serializers.ModelSerializer):
     favicon_url = serializers.SerializerMethodField()
     preview_image_url = serializers.SerializerMethodField()
     web_archive_snapshot_url = serializers.SerializerMethodField()
+    # The host name of the bookmark URL, for clients that group bookmarks by site
+    domain = serializers.SerializerMethodField()
     # Add dummy website title and description fields for backwards compatibility but keep them empty
     website_title = EmtpyField()
     website_description = EmtpyField()
     # these are optional
     date_added = serializers.DateTimeField(required=False)
     date_modified = serializers.DateTimeField(required=False)
+
+    def get_domain(self, obj: Bookmark):
+        return urlparse(obj.url).hostname
 
     def get_favicon_url(self, obj: Bookmark):
         if not obj.favicon_file:

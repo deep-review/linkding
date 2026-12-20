@@ -64,7 +64,8 @@ Example response:
         "tag2"
       ],
       "date_added": "2020-09-26T09:46:23.006313Z",
-      "date_modified": "2020-09-26T16:01:14.275335Z"
+      "date_modified": "2020-09-26T16:01:14.275335Z",
+      "domain": "example.com"
     },
     ...
   ]
